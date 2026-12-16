@@ -11,12 +11,12 @@ More or less a simple explanation of a buffer overflow and how to exploit it. Th
 
 To make this more interesting, I'll solve each one of the 4 challenges using a different method.
 
-<!-- more -->
-
 ## Method 1: Objdump Analysis
 So unlike the other files, the first program does come with a source file, which tells us what its doing. You can see here its setting up a pointer that its going to jump to, then it gets the input from the user.
 
-```c title="prog1.c" hl_lines="7-8"
+**prog1.c**
+
+```c
 int main(int argc, char *argv[]) {
 	int var1;
 	long long var2;
@@ -32,17 +32,21 @@ int main(int argc, char *argv[]) {
 }
 ```
 
+**Highlighted lines:** 7-8
+
 So let's look at the object dump of the main program
 
-```asm title="objdump -d -M intel prog1"
+**objdump -d -M intel prog1**
+
+```asm
 080493f4 <main>:
  80493f4:  55                      push   ebp
  80493f5:  89 e5                   mov    ebp,esp
  80493f7:  83 e4 f0                and    esp,0xfffffff0
- 80493fa:  81 ec f0 00 00 00       sub    esp,0xf0 # (1)
- 8049400:  c7 84 24 ec 00 00 00    mov    DWORD PTR [esp+0xec],0x8049176 # (2)
+ 80493fa:  81 ec f0 00 00 00       sub    esp,0xf0 # [1]
+ 8049400:  c7 84 24 ec 00 00 00    mov    DWORD PTR [esp+0xec],0x8049176 # [2]
  8049407:  76 91 04 08 
- 804940b:  8d 44 24 1b             lea    eax,[esp+0x1b] # (3)
+ 804940b:  8d 44 24 1b             lea    eax,[esp+0x1b] # [3]
  804940f:  89 04 24                mov    DWORD PTR [esp],eax
  8049412:  e8 39 fc ff ff          call   8049050 <gets@plt>
  8049417:  c7 44 24 08 10 00 00    mov    DWORD PTR [esp+0x8],0x10
@@ -59,14 +63,14 @@ So let's look at the object dump of the main program
 
 So from this, we know we need to write into the pointer here, which is 236 bytes into the stack. We know that our input starts at 27 bytes into the stack, so to control the pointer, its as simple as writing doing a little math `236 - 27 = 209`. We need to write 209 bytes/characters to the program to control the pointer.
 
-Real quick, we can grab the address of `#!c secret()` by grepping objdump:
+Real quick, we can grab the address of `secret()` by grepping objdump:
 
 ```shell
 $ objdump -d prog1 | grep "secret"
 080493d5 <secret>:
 ```
 
-So the address of `#!c secret()` is `0x080493d5`. Due to the endianness, we need to write the address in reverse order, so `d5 93 04 08`, and we'll add the prefix of `\x` to each byte so the program knows its a byte.
+So the address of `secret()` is `0x080493d5`. Due to the endianness, we need to write the address in reverse order, so `d5 93 04 08`, and we'll add the prefix of `\x` to each byte so the program knows its a byte.
 
 To test if we're correct, we can use perl to generate the input for us:
 
@@ -81,7 +85,9 @@ And like that we get the secret password.
 
 For this method, we'll open the binary in Ghidra and look at the decompiled code. Using standard analysis settings, we're immediately brought into the main function.
 
-```c title="Ghidra's decompiled main()"
+**Ghidra's decompiled main()**
+
+```c
 undefined4 main(void)
 {
 	int iVar1;
@@ -101,7 +107,9 @@ undefined4 main(void)
 
 Immediately we can see the password it's checking for is `MyPnLXEhECLyBEwT`, if correct, it jumps to the secret function. Let's clean this up in Ghidra by renaming variables, you can simply do this by clicking on a function and pressing ++l++. Here's the cleaned up version:
 
-```c title="Ghidra's decompiled main() cleaned up"
+**Ghidra's decompiled main() cleaned up**
+
+```c
 int main(void) 
 {
 	int passwd_result;
@@ -121,7 +129,7 @@ int main(void)
 
 The nice thing about Ghidra is it figured out the compiled buffer size for us, which is `208` bytes, and with the pointer right after the buffer, it'll mean that we only need to write `208` characters/bytes to the program to control the pointer.
 
-To get the address of `#!c secret()`, we can simply hover over the defined pointer in Ghidra, or we can press ++g++ to find the function. This gives us the address of `08049b1b`.
+To get the address of `secret()`, we can simply hover over the defined pointer in Ghidra, or we can press ++g++ to find the function. This gives us the address of `08049b1b`.
 
 ![Ghidra Secret Function](_assets/ghidra-secret-func.png "Finding the address of secret()")
 
@@ -211,7 +219,9 @@ Beautiful, we got the secret password.
 ## Method 4: Pwntools Automation
 Lastly, and a bit more unconventional, but we can use pwntools to automate all of this for us. Here's a simple script using common pwnlib functions to automate the entire process for us, from generating the cyclic pattern to finding the offset, to getting the address of the secret function.
 
-```python title="prog3.py"
+**prog3.py**
+
+```python
 from pwn import *
 
 # Start the program and send a cyclic pattern
@@ -272,7 +282,7 @@ And there you have it, we got the secret password. Offset was `205` and our secr
 I was going to do this originally for prog4, but then I realized halfway through that it was stripped, so to simplify things, I just did it for prog3.
 
 ## Stripped Binaries
-To do this for a stripped binary like prog4, I'd suggest using a decompiler like Ghidra, jumping (using ++g++) to the `#!c entry()` function (since it's stripped and main will be named to something like `#!c FUN_080493f4()`), and looking at the decompiled code to figure out where the secret function is. Here's a quick example of that for the stripped binary:
+To do this for a stripped binary like prog4, I'd suggest using a decompiler like Ghidra, jumping (using ++g++) to the `entry()` function (since it's stripped and main will be named to something like `FUN_080493f4()`), and looking at the decompiled code to figure out where the secret function is. Here's a quick example of that for the stripped binary:
 
 ![Ghidra Secret Function Stripped](_assets/ghidra-secret-func-stripped.png "Finding the address of the stripped secret()")
 
