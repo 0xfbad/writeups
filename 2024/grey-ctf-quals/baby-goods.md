@@ -1,7 +1,7 @@
 ---
 title: Grey CTF Quals 24 "Baby Goods"
 date: 2024-04-24
-description: Writeup for pwn/baby-goods from Grey CTF Quals 2024.
+description: Baby Goods writeup from Grey CTF Quals 2024
 categories:
   - pwn
   - x86-64

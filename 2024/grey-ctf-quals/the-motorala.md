@@ -1,7 +1,7 @@
 ---
 title: Grey CTF Quals 24 "The Motorala"
 date: 2024-04-24
-description: Writeup for pwn/the-motorala from Grey CTF Quals 2024.
+description: The Motorala writeup from Grey CTF Quals 2024
 categories:
   - pwn
   - x86-64

@@ -1,7 +1,7 @@
 ---
 title: eCitadel 24 "Buffer Overflow"
 date: 2024-05-21
-description: Quick explanation of five different methods to solve a buffer overflow challenge.
+description: Five approaches to the eCitadel buffer overflow challenge
 categories:
   - pwn
   - x86-32
